@@ -1,44 +1,16 @@
-# Oil Field App
+# React + Vite
 
-A simple oil field drilling app that demonstrates hydrostatic pressure calculation and balanced mud system concepts.
+This template provides a minimal setup to get React working in Vite with HMR and some ESLint rules.
 
-## Features
+Currently, two official plugins are available:
 
-- Hydrostatic pressure calculator using mud weight and depth.
-- Balanced mud system guidance comparing hydrostatic pressure with pore pressure and fracture gradient.
-- Basic oil field documentation for drilling fluid balance.
+- [@vitejs/plugin-react](https://github.com/vitejs/vite-plugin-react/blob/main/packages/plugin-react) uses [Oxc](https://oxc.rs)
+- [@vitejs/plugin-react-swc](https://github.com/vitejs/vite-plugin-react/blob/main/packages/plugin-react-swc) uses [SWC](https://swc.rs/)
 
-## How to use
+## React Compiler
 
-1. Open `index.html` in a browser.
-2. Enter the mud weight in pounds per gallon (ppg).
-3. Enter the true vertical depth in feet.
-4. Click `Calculate Pressure` to compute hydrostatic pressure.
-5. Enter the formation pore pressure and fracture gradient.
-6. Click `Evaluate Balance` to see if the system is underbalanced, balanced, or overbalanced.
+The React Compiler is not enabled on this template because of its impact on dev & build performances. To add it, see [this documentation](https://react.dev/learn/react-compiler/installation).
 
-## Hydrostatic pressure formula
+## Expanding the ESLint configuration
 
-Hydrostatic pressure is calculated as:
-
-`pressure (psi) = mud weight (ppg) × depth (ft) × 0.052`
-
-This simple app can help visualize how drilling fluid weight and depth affect wellbore pressure.
-
-## Git Setup and Push
-
-If Git is installed and available in your terminal, run this script from the `Oil_App` folder:
-
-```powershell
-.\setup-git.ps1
-```
-
-The script will:
-
-- initialize a local git repository if needed
-- add all current files
-- commit them with `Initial oil field app`
-- configure the GitHub remote `https://github.com/movergaard-alt/Oil-App.git`
-- push to the `main` branch
-
-If the script fails because `git` is not found, make sure Git is installed and reopen your terminal.
+If you are developing a production application, we recommend using TypeScript with type-aware lint rules enabled. Check out the [TS template](https://github.com/vitejs/vite/tree/main/packages/create-vite/template-react-ts) for information on how to integrate TypeScript and [`typescript-eslint`](https://typescript-eslint.io) in your project.

@@ -1,62 +1,12 @@
-<!DOCTYPE html>
+<!doctype html>
 <html lang="en">
-<head>
-  <meta charset="UTF-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>Oil Field App</title>
-  <link rel="stylesheet" href="styles.css">
-</head>
-<body>
-  <div class="app-container">
-    <header>
-      <h1>Oil Field App</h1>
-      <p>Hydrostatic pressure, mud weight and balanced drilling fluid guidance.</p>
-    </header>
-
-    <section class="calculator-card">
-      <h2>Hydrostatic Pressure Calculator</h2>
-      <div class="input-group">
-        <label for="mudWeight">Mud Weight (ppg)</label>
-        <input id="mudWeight" type="number" min="0" step="0.1" value="10.5">
-      </div>
-      <div class="input-group">
-        <label for="depth">True Vertical Depth (ft)</label>
-        <input id="depth" type="number" min="0" step="1" value="8000">
-      </div>
-      <button id="calculateButton">Calculate Pressure</button>
-      <div id="result" class="result"></div>
-    </section>
-
-    <section class="info-card">
-      <h2>Balanced Mud System</h2>
-      <p>A balanced mud system means the hydrostatic pressure from the drilling fluid is close to the formation pore pressure without exceeding the fracture gradient.</p>
-      <ul>
-        <li><strong>Underbalanced:</strong> mud pressure &lt; pore pressure — may lead to influx or kick.</li>
-        <li><strong>Balanced:</strong> mud pressure ≈ pore pressure — stable drilling conditions.</li>
-        <li><strong>Overbalanced:</strong> mud pressure &gt; pore pressure — safer against kicks but risks lost circulation.</li>
-      </ul>
-      <div class="input-group">
-        <label for="porePressure">Pore Pressure (psi)</label>
-        <input id="porePressure" type="number" min="0" step="1" value="3000">
-      </div>
-      <div class="input-group">
-        <label for="fractureGradient">Fracture Gradient (psi)</label>
-        <input id="fractureGradient" type="number" min="0" step="1" value="4000">
-      </div>
-      <button id="balanceButton">Evaluate Balance</button>
-      <div id="balanceResult" class="result"></div>
-    </section>
-
-    <section class="documentation-card">
-      <h2>Oil Field Drilling Notes</h2>
-      <p>This app helps compare drilling fluid weight, hydrostatic pressure, and formation pressures for safe drilling operations.</p>
-      <ol>
-        <li>Use mud weight and depth to calculate hydrostatic pressure.</li>
-        <li>Compare the hydrostatic pressure to pore pressure and fracturing pressure.</li>
-        <li>Choose a mud density that keeps the wellbore stable without damaging the formation.</li>
-      </ol>
-    </section>
-  </div>
-  <script src="app.js"></script>
-</body>
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Oil App</title>
+  </head>
+  <body>
+    <div id="root"></div>
+    <script type="module" src="/src/main.jsx"></script>
+  </body>
 </html>
