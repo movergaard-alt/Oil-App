@@ -34,6 +34,23 @@ const gradeOptions = [
   "ATP-140",
 ];
 
+const casingOptions = [
+  { label: `3.5\" - 13.7 kg/m`, od: 3.5, weight: 13.7 },
+  { label: `4.5\" - 17.3 kg/m`, od: 4.5, weight: 17.3 },
+  { label: `4.5\" - 20.1 kg/m`, od: 4.5, weight: 20.1 },
+  { label: `5.5\" - 25.3 kg/m`, od: 5.5, weight: 25.3 },
+  { label: `5.5\" - 29.8 kg/m`, od: 5.5, weight: 29.8 },
+  { label: `7\" - 34.2 kg/m`, od: 7.0, weight: 34.2 },
+  { label: `7\" - 38.7 kg/m`, od: 7.0, weight: 38.7 },
+  { label: `9 5/8\" - 53.6 kg/m`, od: 9.625, weight: 53.6 },
+  { label: `9 5/8\" - 59.5 kg/m`, od: 9.625, weight: 59.5 },
+  { label: `11 1/16\" - 85 kg/m`, od: 11.0625, weight: 85 },
+  { label: `13\" - 81.1 kg/m`, od: 13.0, weight: 81.1 },
+  { label: `13\" - 90.8 kg/m`, od: 13.0, weight: 90.8 },
+];
+
+const steelDensity = 7850;
+
 const gradeYieldStrength = {
   "QT-800": 80,
   "QT-900": 90,
@@ -48,6 +65,7 @@ export default function App() {
   const [form, setForm] = useState({
     // Tubing
     tubingSize: "",
+    tubingSize2: "",
     wall: "",
     grade: "",
     pipeId: "",
@@ -55,7 +73,9 @@ export default function App() {
     coilDepth: "",
     // Well/Geometry
     fluidLevel: "",
+    productionCasingOd: "",
     productionCasingId: "",
+    productionCasingIdManualOverride: false,
     linerTop: "",
     linerId: "",
     td: "",
@@ -72,11 +92,12 @@ export default function App() {
     tubingVelocity: "",
     bottomHolePressurePsi: "",
     hydrostaticWell: "",
-    hydrostaticWellPsi: "",
+    coilDisplacementPerM: "",
+    coilDisplacementPerM2: "",
     tubingVolume: "",
     totalWellVolume: "",
-    wellVolumeFluidLevel: "",
     tubingTravelTime: "",
+    bottomsUpTime: "",
     // Treatment Section 1
     treatment1TopDepth: "",
     treatment1BottomDepth: "",
@@ -102,8 +123,6 @@ export default function App() {
     },
   });
 
-  const [pipeIdManualOverride, setPipeIdManualOverride] = useState(false);
-
   function handleChange(e) {
     const { name, value } = e.target;
     setForm((prev) => ({
@@ -112,11 +131,41 @@ export default function App() {
     }));
   }
 
-  function handlePipeIdChange(e) {
-    setPipeIdManualOverride(true);
+  function computeCasingId(od, weightKgM) {
+    const odMeters = od * 0.0254;
+    const outerArea = (Math.PI * odMeters * odMeters) / 4;
+    const steelArea = weightKgM / steelDensity;
+    const innerArea = outerArea - steelArea;
+
+    if (innerArea <= 0) {
+      return "";
+    }
+
+    const idMeters = Math.sqrt((4 * innerArea) / Math.PI);
+    return (idMeters / 0.0254).toFixed(3);
+  }
+
+  function handleProductionCasingOdChange(e) {
+    const value = e.target.value;
+    const matching = casingOptions.find(
+      (option) => option.label === value || option.od.toString() === value
+    );
+
     setForm((prev) => ({
       ...prev,
-      pipeId: e.target.value,
+      productionCasingOd: value,
+      productionCasingId: matching
+        ? computeCasingId(matching.od, matching.weight)
+        : prev.productionCasingId,
+      productionCasingIdManualOverride: matching ? false : prev.productionCasingIdManualOverride,
+    }));
+  }
+
+  function handleProductionCasingIdChange(e) {
+    setForm((prev) => ({
+      ...prev,
+      productionCasingId: e.target.value,
+      productionCasingIdManualOverride: true,
     }));
   }
 
@@ -125,7 +174,6 @@ export default function App() {
     const wall = Number(form.wall);
 
     if (
-      !pipeIdManualOverride &&
       form.tubingSize !== "" &&
       form.wall !== "" &&
       !Number.isNaN(tubingSize) &&
@@ -139,13 +187,13 @@ export default function App() {
       }));
     }
 
-    if (!pipeIdManualOverride && (form.tubingSize === "" || form.wall === "")) {
+    if (form.tubingSize === "" || form.wall === "") {
       setForm((prev) => ({
         ...prev,
         pipeId: "",
       }));
     }
-  }, [form.tubingSize, form.wall, pipeIdManualOverride]);
+  }, [form.tubingSize, form.wall]);
 
   useEffect(() => {
     const pipeId = Number(form.pipeId);
@@ -175,6 +223,54 @@ export default function App() {
       }));
     }
   }, [form.pipeId, form.totalLength]);
+
+  // Coil displacement per meter (outer displacement)
+  useEffect(() => {
+    const tubingSize = Number(form.tubingSize);
+
+    if (
+      form.tubingSize !== "" &&
+      !Number.isNaN(tubingSize) &&
+      tubingSize > 0
+    ) {
+      const odMeters = tubingSize * 0.0254;
+      const displacementPerM = (Math.PI * odMeters * odMeters / 4) * 1000;
+
+      setForm((prev) => ({
+        ...prev,
+        coilDisplacementPerM: displacementPerM.toFixed(3),
+      }));
+    } else {
+      setForm((prev) => ({
+        ...prev,
+        coilDisplacementPerM: "",
+      }));
+    }
+  }, [form.tubingSize]);
+
+  // Coil #2 displacement per meter (outer displacement)
+  useEffect(() => {
+    const tubingSize2 = Number(form.tubingSize2);
+
+    if (
+      form.tubingSize2 !== "" &&
+      !Number.isNaN(tubingSize2) &&
+      tubingSize2 > 0
+    ) {
+      const odMeters = tubingSize2 * 0.0254;
+      const displacementPerM = (Math.PI * odMeters * odMeters / 4) * 1000;
+
+      setForm((prev) => ({
+        ...prev,
+        coilDisplacementPerM2: displacementPerM.toFixed(3),
+      }));
+    } else {
+      setForm((prev) => ({
+        ...prev,
+        coilDisplacementPerM2: "",
+      }));
+    }
+  }, [form.tubingSize2]);
 
   useEffect(() => {
     const tubingSize = Number(form.tubingSize);
@@ -237,6 +333,7 @@ export default function App() {
     const pumpingRate = Number(form.pumpingRate);
     const productionCasingId = Number(form.productionCasingId);
     const tubingSize = Number(form.tubingSize);
+    const tubingSize2 = Number(form.tubingSize2);
 
     if (
       form.pumpingRate !== "" &&
@@ -248,12 +345,16 @@ export default function App() {
     ) {
       const casingArea = ((productionCasingId * productionCasingId) * Math.PI) / 4 / 1550;
       const tubingArea = ((tubingSize * tubingSize) * Math.PI) / 4 / 1550;
-      const annularArea = casingArea - tubingArea;
+      const tubingArea2 =
+        form.tubingSize2 !== "" && !Number.isNaN(tubingSize2)
+          ? ((tubingSize2 * tubingSize2) * Math.PI) / 4 / 1550
+          : 0;
+      const annularArea = casingArea - tubingArea - tubingArea2;
       const annularVel = (pumpingRate / 1000) / annularArea;
 
       setForm((prev) => ({
         ...prev,
-        annularVelocity: annularVel > 0 ? annularVel.toFixed(2) : "",
+        annularVelocity: annularArea > 0 && annularVel > 0 ? annularVel.toFixed(2) : "",
       }));
     } else {
       setForm((prev) => ({
@@ -261,7 +362,7 @@ export default function App() {
         annularVelocity: "",
       }));
     }
-  }, [form.pumpingRate, form.productionCasingId, form.tubingSize]);
+  }, [form.pumpingRate, form.productionCasingId, form.tubingSize, form.tubingSize2]);
 
   // Tubing Velocity calculation
   useEffect(() => {
@@ -328,18 +429,15 @@ export default function App() {
       !Number.isNaN(treatmentFluidWeight)
     ) {
       const hydroWell = ((tvd - fluidLevel) * wellboreFluidWeight * 0.00981);
-      const hydroWellPsi = ((tvd - fluidLevel) * treatmentFluidWeight * 0.00981) / 6.895;
 
       setForm((prev) => ({
         ...prev,
         hydrostaticWell: hydroWell.toFixed(2),
-        hydrostaticWellPsi: hydroWellPsi.toFixed(2),
       }));
     } else {
       setForm((prev) => ({
         ...prev,
         hydrostaticWell: "",
-        hydrostaticWellPsi: "",
       }));
     }
   }, [form.tvd, form.fluidLevel, form.wellboreFluidWeight, form.treatmentFluidWeight]);
@@ -389,7 +487,19 @@ export default function App() {
     ) {
       const casingAreaVolume = ((productionCasingId * productionCasingId * Math.PI) / 4 / 1550) * linerTop;
       const linerAreaVolume = ((linerId * linerId * Math.PI) / 4 / 1550) * (td - linerTop);
-      const totalVolume = casingAreaVolume + linerAreaVolume;
+      let totalVolume = casingAreaVolume + linerAreaVolume;
+
+      const coilDepth = Number(form.coilDepth);
+      const coilDisplacementPerM = Number(form.coilDisplacementPerM);
+      const coilDisplacementPerM2 = Number(form.coilDisplacementPerM2);
+      if (form.coilDepth !== "" && !Number.isNaN(coilDepth) && coilDepth > 0 &&
+          form.coilDisplacementPerM !== "" && !Number.isNaN(coilDisplacementPerM)) {
+        totalVolume -= (coilDisplacementPerM * coilDepth) / 1000;
+      }
+      if (form.coilDepth !== "" && !Number.isNaN(coilDepth) && coilDepth > 0 &&
+          form.coilDisplacementPerM2 !== "" && !Number.isNaN(coilDisplacementPerM2)) {
+        totalVolume -= (coilDisplacementPerM2 * coilDepth) / 1000;
+      }
 
       setForm((prev) => ({
         ...prev,
@@ -401,43 +511,7 @@ export default function App() {
         totalWellVolume: "",
       }));
     }
-  }, [form.productionCasingId, form.linerTop, form.linerId, form.td]);
-
-  // Well volume at fluid level
-  useEffect(() => {
-    const productionCasingId = Number(form.productionCasingId);
-    const fluidLevel = Number(form.fluidLevel);
-    const linerTop = Number(form.linerTop);
-    const linerId = Number(form.linerId);
-    const td = Number(form.td);
-
-    if (
-      form.productionCasingId !== "" &&
-      form.fluidLevel !== "" &&
-      form.linerTop !== "" &&
-      form.linerId !== "" &&
-      form.td !== "" &&
-      !Number.isNaN(productionCasingId) &&
-      !Number.isNaN(fluidLevel) &&
-      !Number.isNaN(linerTop) &&
-      !Number.isNaN(linerId) &&
-      !Number.isNaN(td)
-    ) {
-      const casingAreaVolume = ((productionCasingId * productionCasingId * Math.PI) / 4 / 1550) * (linerTop - fluidLevel);
-      const linerAreaVolume = ((linerId * linerId * Math.PI) / 4 / 1550) * (td - linerTop);
-      const totalVolume = casingAreaVolume + linerAreaVolume;
-
-      setForm((prev) => ({
-        ...prev,
-        wellVolumeFluidLevel: totalVolume.toFixed(2),
-      }));
-    } else {
-      setForm((prev) => ({
-        ...prev,
-        wellVolumeFluidLevel: "",
-      }));
-    }
-  }, [form.productionCasingId, form.fluidLevel, form.linerTop, form.linerId, form.td]);
+  }, [form.productionCasingId, form.linerTop, form.linerId, form.td, form.coilDepth, form.coilDisplacementPerM, form.coilDisplacementPerM2]);
 
   // Tubing travel time
   useEffect(() => {
@@ -464,6 +538,100 @@ export default function App() {
       }));
     }
   }, [form.pumpingRate, form.tubingVolume]);
+
+  // Bottoms up time
+  useEffect(() => {
+    const pumpingRate = Number(form.pumpingRate);
+    const productionCasingId = Number(form.productionCasingId);
+    const linerTop = Number(form.linerTop);
+    const linerId = Number(form.linerId);
+    const td = Number(form.td);
+    const coilDepth = Number(form.coilDepth);
+
+    if (
+      form.pumpingRate !== "" &&
+      form.productionCasingId !== "" &&
+      form.linerTop !== "" &&
+      form.linerId !== "" &&
+      form.td !== "" &&
+      form.coilDepth !== "" &&
+      !Number.isNaN(pumpingRate) &&
+      !Number.isNaN(productionCasingId) &&
+      !Number.isNaN(linerTop) &&
+      !Number.isNaN(linerId) &&
+      !Number.isNaN(td) &&
+      !Number.isNaN(coilDepth) &&
+      pumpingRate > 0 &&
+      coilDepth > 0
+    ) {
+      const startDepth = 0;
+      const endDepth = Math.min(coilDepth, td);
+
+      if (endDepth > startDepth) {
+        const casingSectionEnd = Math.min(endDepth, linerTop);
+        const casingLength = Math.max(0, casingSectionEnd - startDepth);
+
+        const linerSectionStart = Math.max(startDepth, linerTop);
+        const linerLength = Math.max(0, endDepth - linerSectionStart);
+
+        const casingVolume = ((productionCasingId * productionCasingId * Math.PI) / 4 / 1550) * casingLength;
+        const linerVolume = ((linerId * linerId * Math.PI) / 4 / 1550) * linerLength;
+        const displacementVolume = casingVolume + linerVolume;
+
+        const bottomsUpTime = (displacementVolume * 1000) / pumpingRate;
+
+        setForm((prev) => ({
+          ...prev,
+          bottomsUpTime: bottomsUpTime.toFixed(2),
+        }));
+      } else {
+        setForm((prev) => ({
+          ...prev,
+          bottomsUpTime: "",
+        }));
+      }
+    } else {
+      setForm((prev) => ({
+        ...prev,
+        bottomsUpTime: "",
+      }));
+    }
+  }, [form.pumpingRate, form.productionCasingId, form.linerTop, form.linerId, form.td, form.coilDepth]);
+
+  // Auto-populate treatment casing volume per meter from known geometry
+  useEffect(() => {
+    const productionCasingId = Number(form.productionCasingId);
+    const tubingSize = Number(form.tubingSize);
+    const tubingSize2 = Number(form.tubingSize2);
+
+    if (
+      form.productionCasingId !== "" &&
+      form.tubingSize !== "" &&
+      !Number.isNaN(productionCasingId) &&
+      !Number.isNaN(tubingSize)
+    ) {
+      const casingArea = ((productionCasingId * productionCasingId) * Math.PI) / 4 / 1550;
+      const tubingArea = ((tubingSize * tubingSize) * Math.PI) / 4 / 1550;
+      const tubingArea2 =
+        form.tubingSize2 !== "" && !Number.isNaN(tubingSize2)
+          ? ((tubingSize2 * tubingSize2) * Math.PI) / 4 / 1550
+          : 0;
+      const casingVolPerM = casingArea - tubingArea - tubingArea2;
+      const formatted = casingVolPerM > 0 ? casingVolPerM.toFixed(4) : "";
+
+      setForm((prev) => ({
+        ...prev,
+        treatment1CasingVolPerM: formatted,
+        treatment2CasingVolPerM: formatted,
+      }));
+    } else {
+      setForm((prev) => ({
+        ...prev,
+        treatment1CasingVolPerM: "",
+        treatment2CasingVolPerM: "",
+      }));
+    }
+  }, [form.productionCasingId, form.tubingSize, form.tubingSize2]);
 
   // Treatment Section 1 calculations
   useEffect(() => {
@@ -553,10 +721,6 @@ export default function App() {
       }));
     }
   }, [form.treatment2TopDepth, form.treatment2BottomDepth, form.treatment2CasingVolPerM, form.treatment2PullSpeed]);
-
-  function resetPipeIdToAuto() {
-    setPipeIdManualOverride(false);
-  }
 
   // Color Palette - Professional Dark Theme with Titanium Branding
   const colors = {
@@ -724,7 +888,7 @@ export default function App() {
     marginBottom: "24px",
   };
 
-  function renderInput(label, name, unit) {
+  function renderInput(label, name, unit, onChangeHandler = handleChange) {
     return (
       <div style={fieldStyle}>
         <label style={labelStyle}>
@@ -737,7 +901,7 @@ export default function App() {
           step="any"
           name={name}
           value={form[name]}
-          onChange={handleChange}
+          onChange={onChangeHandler}
           onFocus={(e) => {
             e.target.style.borderColor = colors.primary;
             e.target.style.boxShadow = `0 0 0 3px rgba(255, 140, 66, 0.15)`;
@@ -751,20 +915,18 @@ export default function App() {
     );
   }
 
-  function renderDatalistInput(label, name, unit, listId, options) {
+  function renderDatalistInput(label, name, unit, listId, options, onChangeHandler = handleChange) {
     return (
       <div style={fieldStyle}>
         <label style={labelStyle}>
           {label}
           {unit && <span style={unitStyle}>{unit}</span>}
         </label>
-        <input
+        <select
           style={inputStyle}
-          list={listId}
           name={name}
           value={form[name]}
-          onChange={handleChange}
-          placeholder="Select or type"
+          onChange={onChangeHandler}
           onFocus={(e) => {
             e.target.style.borderColor = colors.primary;
             e.target.style.boxShadow = `0 0 0 3px rgba(255, 140, 66, 0.15)`;
@@ -773,12 +935,14 @@ export default function App() {
             e.target.style.borderColor = colors.border;
             e.target.style.boxShadow = "none";
           }}
-        />
-        <datalist id={listId}>
+        >
+          <option value="">Select option</option>
           {options.map((option) => (
-            <option key={option} value={option} />
+            <option key={option} value={option}>
+              {option}
+            </option>
           ))}
-        </datalist>
+        </select>
       </div>
     );
   }
@@ -809,27 +973,102 @@ export default function App() {
         <p style={subtitleStyle}>Deep Hole Treatment Analysis Platform</p>
       </div>
 
-      {/* STEP 1: Tubing Properties */}
+      {/* STEP 1: Coil Tubing Properties */}
       <div style={sectionStyle}>
         <div style={{display: "flex", alignItems: "center", marginBottom: "20px"}}>
-          <h2 style={{...sectionTitleStyle, margin: 0}}>Tubing Properties</h2>
+          <h2 style={{...sectionTitleStyle, margin: 0}}>Coil Tubing Properties</h2>
         </div>
         <p style={sectionSubtitleStyle}>Define your tubing characteristics</p>
         <div style={gridStyle}>
-          {renderDatalistInput(
-            "Tubing size",
-            "tubingSize",
-            "in",
-            "tubing-size-options",
-            tubingSizeOptions
-          )}
-          {renderDatalistInput(
-            "Wall thickness",
-            "wall",
-            "in",
-            "wall-options",
-            wallOptions
-          )}
+          <div style={fieldStyle}>
+            <label style={labelStyle}>
+              Coil Tubing Size
+              <span style={unitStyle}>in</span>
+            </label>
+            <select
+              style={inputStyle}
+              name="tubingSize"
+              value={form.tubingSize}
+              onChange={handleChange}
+              onFocus={(e) => {
+                e.target.style.borderColor = colors.primary;
+                e.target.style.boxShadow = `0 0 0 3px rgba(255, 140, 66, 0.15)`;
+              }}
+              onBlur={(e) => {
+                e.target.style.borderColor = colors.border;
+                e.target.style.boxShadow = "none";
+              }}
+            >
+              <option value="">Select option</option>
+              {tubingSizeOptions.map((option) => (
+                <option key={option} value={option}>
+                  {option}
+                </option>
+              ))}
+            </select>
+
+            <label style={{...labelStyle, marginTop: "10px"}}>
+              Coil Tubing Size #2
+              <span style={unitStyle}>in</span>
+            </label>
+            <select
+              style={inputStyle}
+              name="tubingSize2"
+              value={form.tubingSize2}
+              onChange={handleChange}
+              onFocus={(e) => {
+                e.target.style.borderColor = colors.primary;
+                e.target.style.boxShadow = `0 0 0 3px rgba(255, 140, 66, 0.15)`;
+              }}
+              onBlur={(e) => {
+                e.target.style.borderColor = colors.border;
+                e.target.style.boxShadow = "none";
+              }}
+            >
+              <option value="">Select option</option>
+              {tubingSizeOptions.map((option) => (
+                <option key={option} value={option}>
+                  {option}
+                </option>
+              ))}
+            </select>
+          </div>
+          <div style={fieldStyle}>
+            <label style={labelStyle}>
+              Wall thickness
+              <span style={unitStyle}>in</span>
+            </label>
+            <select
+              style={inputStyle}
+              name="wall"
+              value={form.wall}
+              onChange={handleChange}
+              onFocus={(e) => {
+                e.target.style.borderColor = colors.primary;
+                e.target.style.boxShadow = `0 0 0 3px rgba(255, 140, 66, 0.15)`;
+              }}
+              onBlur={(e) => {
+                e.target.style.borderColor = colors.border;
+                e.target.style.boxShadow = "none";
+              }}
+            >
+              <option value="">Select option</option>
+              {wallOptions.map((option) => (
+                <option key={option} value={option}>
+                  {option}
+                </option>
+              ))}
+            </select>
+            <div style={{
+              minHeight: "18px",
+              marginTop: "6px",
+              fontSize: "11px",
+              color: colors.secondary,
+              fontWeight: "600",
+            }}>
+              {form.wall !== "" && form.pipeId !== "" ? `Pipe ID: ${form.pipeId} in` : ""}
+            </div>
+          </div>
           {renderDatalistInput(
             "Grade",
             "grade",
@@ -837,28 +1076,17 @@ export default function App() {
             "grade-options",
             gradeOptions
           )}
-          {renderInput("Total length of tubing", "totalLength", "m")}
+          {renderInput("Total Length of Coil String", "totalLength", "m")}
+          {renderInput("Coil depth", "coilDepth", "m")}
         </div>
 
         <div style={dividerStyle} />
 
         <h3 style={sectionSubtitleStyle}>Calculated Tubing Values</h3>
         <div style={gridStyle}>
-          <div style={fieldStyle}>
-            <label style={labelStyle}>
-              Pipe ID
-              <span style={unitStyle}>in</span>
-            </label>
-            <input
-              style={calculatedFieldStyle}
-              type="number"
-              step="any"
-              name="pipeId"
-              value={form.pipeId}
-              onChange={handlePipeIdChange}
-              placeholder="Auto-calculated"
-            />
-          </div>
+          {renderCalculatedField("Coil Displacement", form.coilDisplacementPerM, "L/m")}
+          {renderCalculatedField("Coil #2 Displacement", form.coilDisplacementPerM2, "L/m")}
+          {renderCalculatedField("Coil Tubing Volume", form.tubingVolume, "m³")}
           {renderCalculatedField("80% Yield Strength", form.yieldStrength80Percent, "daN")}
         </div>
       </div>
@@ -871,12 +1099,61 @@ export default function App() {
         <p style={sectionSubtitleStyle}>Specify your well dimensions</p>
         <div style={gridStyle}>
           {renderInput("Fluid level", "fluidLevel", "m")}
-          {renderInput("Production casing ID", "productionCasingId", "in")}
+
+          {/* Production Casing OD with mm helper */}
+          <div style={fieldStyle}>
+            <label style={labelStyle}>
+              Production Casing OD (in)
+              {form.productionCasingOd && (() => {
+                const match = casingOptions.find((o) => o.label === form.productionCasingOd);
+                return match ? (
+                  <span style={{fontSize: "11px", color: colors.secondary, fontWeight: "600"}}>
+                    {(match.od * 25.4).toFixed(1)} mm
+                  </span>
+                ) : null;
+              })()}
+            </label>
+            <select
+              style={inputStyle}
+              name="productionCasingOd"
+              value={form.productionCasingOd}
+              onChange={handleProductionCasingOdChange}
+              onFocus={(e) => { e.target.style.borderColor = colors.primary; e.target.style.boxShadow = `0 0 0 3px rgba(255, 140, 66, 0.15)`; }}
+              onBlur={(e) => { e.target.style.borderColor = colors.border; e.target.style.boxShadow = "none"; }}
+            >
+              <option value="">Select option</option>
+              {casingOptions.map((option) => (
+                <option key={option.label} value={option.label}>{option.label}</option>
+              ))}
+            </select>
+          </div>
+
+          {/* Production Casing ID */}
+          <div style={fieldStyle}>
+            <label style={labelStyle}>
+              Production Casing ID (in)
+              {form.productionCasingId && !isNaN(Number(form.productionCasingId)) && (
+                <span style={{fontSize: "11px", color: colors.secondary, fontWeight: "600"}}>
+                  {(Number(form.productionCasingId) * 25.4).toFixed(1)} mm
+                </span>
+              )}
+            </label>
+            <input
+              style={inputStyle}
+              type="number"
+              step="any"
+              name="productionCasingId"
+              value={form.productionCasingId}
+              onChange={handleProductionCasingIdChange}
+              onFocus={(e) => { e.target.style.borderColor = colors.primary; e.target.style.boxShadow = `0 0 0 3px rgba(255, 140, 66, 0.15)`; }}
+              onBlur={(e) => { e.target.style.borderColor = colors.border; e.target.style.boxShadow = "none"; }}
+            />
+          </div>
+
           {renderInput("Liner top", "linerTop", "m")}
           {renderInput("Liner ID", "linerId", "in")}
           {renderInput("TD", "td", "m")}
           {renderInput("TVD", "tvd", "m")}
-          {renderInput("Coil depth", "coilDepth", "m")}
         </div>
       </div>
 
@@ -885,13 +1162,14 @@ export default function App() {
         <div style={{display: "flex", alignItems: "center", marginBottom: "20px"}}>
           <h2 style={{...sectionTitleStyle, margin: 0}}>Fluid & Operations</h2>
         </div>
-        <p style={sectionSubtitleStyle}>Define pumping and treatment fluids</p>
+        <p style={sectionSubtitleStyle}>Define pumping and treatment fluids (Bottoms Up uses surface to coil depth)</p>
         <div style={gridStyle}>
           {renderInput("Pumping rate", "pumpingRate", "Lpm")}
           {renderInput("Treatment Fluid Weight", "treatmentFluidWeight", "kg/m³")}
           {renderInput("Wellbore Fluid Weight", "wellboreFluidWeight", "kg/m³")}
           {renderInput("Bottom hole pressure", "bottomHolePressure", "kPa")}
           {renderInput("Tripping Speed", "trippingSpeed", "m/min")}
+          {renderCalculatedField("Bottoms Up Time (Surface to Coil Depth)", form.bottomsUpTime, "mins")}
         </div>
       </div>
 
@@ -901,49 +1179,14 @@ export default function App() {
           <h2 style={{...sectionTitleStyle, margin: 0, color: colors.secondary}}>Key Metrics Summary</h2>
           <p style={sectionSubtitleStyle}>Essential values for coil tubing operations</p>
           <div style={gridStyle}>
-            {renderCalculatedField("Tubing Volume", form.tubingVolume, "m³")}
             {renderCalculatedField("Annular Velocity", form.annularVelocity, "m/min")}
+            {renderCalculatedField("Coil Tubing Velocity", form.tubingVelocity, "m/min")}
             {renderCalculatedField("Total Well Volume", form.totalWellVolume, "m³")}
-            {renderCalculatedField("Tubing Velocity", form.tubingVelocity, "m/min")}
-            {renderCalculatedField("Hydrostatic - Well PSI", form.hydrostaticWellPsi, "PSI")}
+            {renderCalculatedField("Hydrostatic Pressure", form.hydrostaticWell, "kPa")}
+            {renderCalculatedField("Coil Fluid Travel Time", form.tubingTravelTime, "mins")}
           </div>
         </div>
       )}
-
-      {/* RESULTS 1: Analysis Results */}
-      <div style={sectionStyle}>
-        <div style={{display: "flex", alignItems: "center", marginBottom: "20px"}}>
-          <h2 style={{...sectionTitleStyle, margin: 0}}>Analysis Results</h2>
-        </div>
-        <p style={sectionSubtitleStyle}>Real-time calculations based on your inputs</p>
-
-        <div style={resultContainerStyle}>
-          <h3 style={{fontSize: "14px", margin: "0 0 12px 0", color: colors.primary, fontWeight: "700"}}>Velocities</h3>
-          <div style={gridStyle}>
-            {renderCalculatedField("Annular Velocity", form.annularVelocity, "m/min")}
-            {renderCalculatedField("Tubing Velocity", form.tubingVelocity, "m/min")}
-          </div>
-        </div>
-
-        <div style={{marginTop: "16px", ...resultContainerStyle}}>
-          <h3 style={{fontSize: "14px", margin: "0 0 12px 0", color: colors.primary, fontWeight: "700"}}>Pressures</h3>
-          <div style={gridStyle}>
-            {renderCalculatedField("Bottom hole pressure", form.bottomHolePressurePsi, "PSI")}
-            {renderCalculatedField("Hydrostatic - Well", form.hydrostaticWell, "kPa")}
-            {renderCalculatedField("Hydrostatic - Well PSI", form.hydrostaticWellPsi, "PSI")}
-          </div>
-        </div>
-
-        <div style={{marginTop: "16px", ...resultContainerStyle}}>
-          <h3 style={{fontSize: "14px", margin: "0 0 12px 0", color: colors.primary, fontWeight: "700"}}>Volumes & Times</h3>
-          <div style={gridStyle}>
-            {renderCalculatedField("Tubing Volume", form.tubingVolume, "m³")}
-            {renderCalculatedField("Total Well Volume", form.totalWellVolume, "m³")}
-            {renderCalculatedField("Well Volume @ Fluid Level", form.wellVolumeFluidLevel, "m³")}
-            {renderCalculatedField("Tubing Travel Time", form.tubingTravelTime, "mins")}
-          </div>
-        </div>
-      </div>
 
       {/* STEP 4: Treatment Section 1 */}
       <div style={sectionStyle}>
@@ -955,7 +1198,7 @@ export default function App() {
           {renderInput("Top depth", "treatment1TopDepth", "m")}
           {renderInput("Bottom depth", "treatment1BottomDepth", "m")}
           {renderInput("Pump rate", "treatment1PumpRate", "Lpm")}
-          {renderInput("Casing volume per meter", "treatment1CasingVolPerM", "m³/m")}
+          {renderCalculatedField("Casing Volume", form.treatment1CasingVolPerM, "m³/m")}
         </div>
 
         <div style={dividerStyle} />
@@ -979,7 +1222,7 @@ export default function App() {
           {renderInput("Top depth", "treatment2TopDepth", "m")}
           {renderInput("Bottom depth", "treatment2BottomDepth", "m")}
           {renderInput("Pill volume", "treatment2PillVolume", "m³")}
-          {renderInput("Casing volume per meter", "treatment2CasingVolPerM", "m³/m")}
+          {renderCalculatedField("Casing Volume", form.treatment2CasingVolPerM, "m³/m")}
           {renderInput("Pull speed", "treatment2PullSpeed", "m/min")}
         </div>
 
