@@ -1,134 +1,189 @@
+@import url('https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;600;700&display=swap');
+
 :root {
   color-scheme: dark;
-  color: #f4f4f4;
-  background: #121620;
-  font-family: Inter, system-ui, sans-serif;
+  color: #e8eaed;
+  background: #080d14;
+  font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', 'Helvetica Neue', sans-serif;
+}
+
+* {
+  box-sizing: border-box;
 }
 
 body {
   margin: 0;
   min-height: 100vh;
-  display: grid;
-  place-items: center;
-  background: radial-gradient(circle at top, #1e2640 0%, #0c111d 70%);
-}import { useState } from "react";
-
-export default function App() {
-  const [id, setId] = useState("");
-  const [length, setLength] = useState("");
-
-  const volume =
-    id && length ? 0.7854 * Math.pow(Number(id), 2) * Number(length) : 0;
-
-  return (
-    <div style={{ padding: 40, fontFamily: "Arial" }}>
-      <h1>Oilfield Volume Calculator</h1>
-
-      <div style={{ marginBottom: 20 }}>
-        <label>Pipe ID:</label>
-        <br />
-        <input
-          value={id}
-          onChange={(e) => setId(e.target.value)}
-          type="number"
-        />
-      </div>
-
-      <div style={{ marginBottom: 20 }}>
-        <label>Length:</label>
-        <br />
-        <input
-          value={length}
-          onChange={(e) => setLength(e.target.value)}
-          type="number"
-        />
-      </div>
-
-      <h2>Volume: {volume.toFixed(2)}</h2>
-    </div>
-  );
+  background: #080d14;
 }
 
-.app-container {
-  width: min(980px, 94vw);
-  padding: 24px;
-  border: 1px solid rgba(255,255,255,0.08);
-  border-radius: 24px;
-  box-shadow: 0 24px 60px rgba(0,0,0,0.35);
-  background: rgba(14, 21, 35, 0.96);
-}
-
-header {
-  text-align: center;
-  margin-bottom: 24px;
-}
-
-h1 {
+input[type='number']::-webkit-inner-spin-button,
+input[type='number']::-webkit-outer-spin-button {
+  -webkit-appearance: none;
   margin: 0;
-  font-size: clamp(2rem, 4vw, 3rem);
 }
 
-p {
-  color: #adb5c7;
-  line-height: 1.7;
+input[type='number'] {
+  appearance: textfield;
 }
 
-section {
-  margin-top: 20px;
-  padding: 20px;
-  border-radius: 18px;
-  background: rgba(255,255,255,0.04);
-  border: 1px solid rgba(255,255,255,0.08);
+select option {
+  background: #141c2b;
+  color: #e8eaed;
 }
 
-.input-group {
-  margin-top: 14px;
-  display: grid;
+.sticky-bar {
+  position: fixed;
+  top: 0;
+  left: 0;
+  right: 0;
+  z-index: 100;
+  background: rgba(8, 13, 20, 0.96);
+  backdrop-filter: blur(20px);
+  -webkit-backdrop-filter: blur(20px);
+  border-bottom: 1px solid #1a2540;
+  padding: 8px 20px;
+  display: flex;
+  align-items: center;
   gap: 8px;
+  overflow-x: auto;
+  scrollbar-width: none;
 }
 
-label {
-  font-size: 0.95rem;
-  color: #d0d6e1;
+.sticky-bar::-webkit-scrollbar {
+  display: none;
 }
 
-input {
-  width: 100%;
-  padding: 12px 14px;
-  border-radius: 14px;
-  border: 1px solid rgba(255,255,255,0.12);
-  background: rgba(255,255,255,0.07);
-  color: #f8fafc;
+.sticky-bar-title {
+  font-size: 11px;
+  font-weight: 800;
+  color: #ff8c42;
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+  white-space: nowrap;
+  padding-right: 14px;
+  border-right: 1px solid #1a2540;
+  margin-right: 4px;
+  font-family: 'JetBrains Mono', monospace;
+  flex-shrink: 0;
 }
 
-button {
-  margin-top: 18px;
-  padding: 12px 18px;
-  border: none;
-  border-radius: 14px;
-  cursor: pointer;
-  background: linear-gradient(135deg, #4d7cfe, #22d3ee);
-  color: #090c15;
+.metric-pill {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  padding: 4px 12px;
+  background: rgba(255, 255, 255, 0.02);
+  border: 1px solid #1a2540;
+  border-radius: 7px;
+  min-width: 96px;
+  white-space: nowrap;
+  transition: all 0.25s ease;
+}
+
+.metric-pill.has-value {
+  background: rgba(255, 140, 66, 0.09);
+  border-color: rgba(255, 140, 66, 0.28);
+}
+
+.metric-pill-label {
+  font-size: 9px;
+  color: #3a4a60;
   font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.06em;
+  transition: color 0.25s ease;
 }
 
-button:hover {
-  transform: translateY(-1px);
+.metric-pill.has-value .metric-pill-label {
+  color: #6b7a97;
 }
 
-.result {
-  margin-top: 18px;
-  padding: 16px;
-  border-radius: 14px;
-  background: rgba(17, 35, 66, 0.85);
-  color: #e2e8f0;
+.metric-pill-value {
+  font-size: 14px;
+  font-weight: 700;
+  color: #3a4a60;
+  font-family: 'JetBrains Mono', monospace;
+  line-height: 1.15;
+  transition: color 0.25s ease;
 }
 
-ul, ol {
-  margin: 12px 0 0 20px;
-  color: #cbd5e1;
+.metric-pill.has-value .metric-pill-value {
+  color: #ff8c42;
 }
 
-ul li, ol li {
-  margin: 10px 0;
+.metric-pill-unit {
+  font-size: 9px;
+  color: #2a3650;
+  font-weight: 500;
+  transition: color 0.25s ease;
 }
+
+.metric-pill.has-value .metric-pill-unit {
+  color: #6b7a97;
+}
+
+.mo-smoke {
+  position: absolute;
+  left: 50%;
+  bottom: 24px;
+  width: 10px;
+  height: 22px;
+  border-radius: 999px;
+  background: radial-gradient(circle at 50% 18%, rgba(165, 122, 96, 0.4), rgba(70, 43, 31, 0.12) 72%);
+  filter: blur(1.7px);
+  opacity: 0;
+  pointer-events: none;
+  transform: translateX(-50%) scale(0.65);
+  animation: brandSmoke 5.6s ease-in-out infinite;
+}
+
+.smoke-2 {
+  width: 8px;
+  height: 19px;
+  margin-left: -9px;
+  animation-delay: 1.6s;
+}
+
+.smoke-3 {
+  width: 7px;
+  height: 16px;
+  margin-left: 8px;
+  animation-delay: 2.9s;
+}
+
+.mo-brand {
+  animation: brandPulse 6s ease-in-out infinite;
+}
+
+@keyframes brandSmoke {
+  0% {
+    opacity: 0;
+    transform: translateX(-50%) translateY(0) scale(0.65);
+  }
+  14% {
+    opacity: 0.35;
+  }
+  44% {
+    opacity: 0.2;
+  }
+  100% {
+    opacity: 0;
+    transform: translateX(calc(-50% + 18px)) translateY(-48px) scale(1.6);
+  }
+}
+
+@keyframes brandPulse {
+  0%,
+  100% {
+    box-shadow: 0 0 0 rgba(255, 140, 66, 0);
+    text-shadow: 0 0 4px rgba(255, 140, 66, 0.18);
+    border-color: rgba(255, 140, 66, 0.55);
+  }
+  50% {
+    box-shadow: 0 0 12px rgba(255, 140, 66, 0.46), 0 0 24px rgba(255, 99, 35, 0.24);
+    text-shadow: 0 0 11px rgba(255, 178, 115, 0.72), 0 0 20px rgba(255, 96, 24, 0.32);
+    border-color: rgba(255, 186, 130, 0.92);
+  }
+}
+
