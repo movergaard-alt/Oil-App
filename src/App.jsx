@@ -1188,6 +1188,36 @@ export default function App() {
         </div>
       )}
 
+      {/* RESULTS 1: Analysis Results */}
+      <div style={sectionStyle}>
+        <div style={{display: "flex", alignItems: "center", marginBottom: "20px"}}>
+          <h2 style={{...sectionTitleStyle, margin: 0}}>Analysis Results</h2>
+        </div>
+        <p style={sectionSubtitleStyle}>Real-time calculations based on your inputs</p>
+
+        <div style={resultContainerStyle}>
+          <h3 style={{fontSize: "14px", margin: "0 0 12px 0", color: colors.primary, fontWeight: "700"}}>Velocities</h3>
+          <div style={gridStyle}>
+            {renderCalculatedField("Annular Velocity", form.annularVelocity, "m/min")}
+            {renderCalculatedField("Coil Tubing Velocity", form.tubingVelocity, "m/min")}
+          </div>
+        </div>
+
+        <div style={{marginTop: "16px", ...resultContainerStyle}}>
+          <h3 style={{fontSize: "14px", margin: "0 0 12px 0", color: colors.primary, fontWeight: "700"}}>Pressures</h3>
+          <div style={gridStyle}>
+            {renderCalculatedField("Hydrostatic Pressure", form.hydrostaticWell, "kPa")}
+          </div>
+        </div>
+
+        <div style={{marginTop: "16px", ...resultContainerStyle}}>
+          <h3 style={{fontSize: "14px", margin: "0 0 12px 0", color: colors.primary, fontWeight: "700"}}>Volumes & Times</h3>
+          <div style={gridStyle}>
+            {renderCalculatedField("Total Well Volume", form.totalWellVolume, "m³")}
+          </div>
+        </div>
+      </div>
+
       {/* STEP 4: Treatment Section 1 */}
       <div style={sectionStyle}>
         <div style={{display: "flex", alignItems: "center", marginBottom: "20px"}}>
