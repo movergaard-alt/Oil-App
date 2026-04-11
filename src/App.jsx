@@ -111,7 +111,7 @@ export default function App() {
     // Treatment Section 2
     treatment2PumpRate: "",
     treatment2PillVolume: "",
-    treatment2PillVolume: "",
+    treatment2PrePoohVolumeL: "",
     treatment2PillPlacementStartDepth: "",
     treatment2PillPlacementEndDepth: "",
     treatment2CasingVolPerM: "",
@@ -119,9 +119,12 @@ export default function App() {
       metersToTreat: "",
       casingVolume: "",
       minsToPumpPill: "",
+      prePoohTime: "",
+      movingPumpTime: "",
       requiredSpeed: "",
     },
   });
+  const [isAnalysisExpanded, setIsAnalysisExpanded] = useState(false);
 
   function handleChange(e) {
     const { name, value } = e.target;
@@ -413,12 +416,11 @@ export default function App() {
   // Hydrostatic pressure in well
   useEffect(() => {
     const tvd = Number(form.tvd);
-    const fluidLevel = Number(form.fluidLevel);
+    const fluidLevel = form.fluidLevel === "" ? 0 : Number(form.fluidLevel);
     const wellboreFluidWeight = Number(form.wellboreFluidWeight);
 
     if (
       form.tvd !== "" &&
-      form.fluidLevel !== "" &&
       form.wellboreFluidWeight !== "" &&
       !Number.isNaN(tvd) &&
       !Number.isNaN(fluidLevel) &&
@@ -471,21 +473,34 @@ export default function App() {
     const linerTop = Number(form.linerTop);
     const linerId = Number(form.linerId);
     const td = Number(form.td);
+    const hasLinerInputs =
+      form.linerTop !== "" &&
+      form.linerId !== "" &&
+      !Number.isNaN(linerTop) &&
+      !Number.isNaN(linerId) &&
+      linerTop >= 0 &&
+      linerId > 0;
 
     if (
       form.productionCasingId !== "" &&
-      form.linerTop !== "" &&
-      form.linerId !== "" &&
       form.td !== "" &&
       !Number.isNaN(productionCasingId) &&
-      !Number.isNaN(linerTop) &&
-      !Number.isNaN(linerId) &&
-      !Number.isNaN(td)
+      !Number.isNaN(td) &&
+      productionCasingId > 0 &&
+      td > 0
     ) {
-      const casingAreaVolume = ((productionCasingId * productionCasingId * Math.PI) / 4 / 1550) * linerTop;
-      const linerSpan = Math.max(0, td - linerTop);
-      const linerAreaVolume = ((linerId * linerId * Math.PI) / 4 / 1550) * linerSpan;
-      let totalVolume = casingAreaVolume + linerAreaVolume;
+      let totalVolume = 0;
+
+      if (hasLinerInputs) {
+        const cappedLinerTop = Math.min(linerTop, td);
+        const casingAreaVolume = ((productionCasingId * productionCasingId * Math.PI) / 4 / 1550) * cappedLinerTop;
+        const linerSpan = Math.max(0, td - cappedLinerTop);
+        const linerAreaVolume = ((linerId * linerId * Math.PI) / 4 / 1550) * linerSpan;
+        totalVolume = casingAreaVolume + linerAreaVolume;
+      } else {
+        // No liner entered: assume production casing extends to TD.
+        totalVolume = ((productionCasingId * productionCasingId * Math.PI) / 4 / 1550) * td;
+      }
 
       const coilDepth = Number(form.coilDepth);
       const coilDisplacementPerM = Number(form.coilDisplacementPerM);
@@ -684,7 +699,8 @@ export default function App() {
   useEffect(() => {
     const casingVolPerM = Number(form.treatment2CasingVolPerM);
     const pumpRate = Number(form.treatment2PumpRate);
-    const pillVolume = Number(form.treatment2PillVolume);
+    const pillVolumeM3 = Number(form.treatment2PillVolume);
+    const prePoohVolumeL = Number(form.treatment2PrePoohVolumeL);
     const placementStartDepth = Number(form.treatment2PillPlacementStartDepth);
     const placementEndDepth = Number(form.treatment2PillPlacementEndDepth);
     const coilDisplacementPerM = Number(form.coilDisplacementPerM); // L/m
@@ -695,48 +711,60 @@ export default function App() {
       !Number.isNaN(casingVolPerM) &&
       casingVolPerM > 0
     ) {
-      // Time to pump full pill volume (mins)
+      // Time values (mins): total pump time, pre-POOH pump time, and moving pump time.
       let minsToPump = "";
+      let prePoohTime = "";
+      let movingPumpTime = "";
+      let movingPillVolumeM3 = "";
       if (
         form.treatment2PumpRate !== "" &&
         form.treatment2PillVolume !== "" &&
         !Number.isNaN(pumpRate) &&
-        !Number.isNaN(pillVolume) &&
+        !Number.isNaN(pillVolumeM3) &&
         pumpRate > 0 &&
-        pillVolume > 0
+        pillVolumeM3 > 0
       ) {
-        minsToPump = (pillVolume * 1000) / pumpRate;
+        const totalPillVolumeL = pillVolumeM3 * 1000;
+        const effectivePrePoohL = form.treatment2PrePoohVolumeL !== "" && !Number.isNaN(prePoohVolumeL) && prePoohVolumeL > 0
+          ? Math.min(prePoohVolumeL, totalPillVolumeL)
+          : 0;
+        const movingPillVolumeL = Math.max(0, totalPillVolumeL - effectivePrePoohL);
+
+        minsToPump = totalPillVolumeL / pumpRate;
+        prePoohTime = effectivePrePoohL / pumpRate;
+        movingPumpTime = movingPillVolumeL / pumpRate;
+        movingPillVolumeM3 = movingPillVolumeL / 1000;
       }
 
       // Required coil speed accounting for coil displacement effect on effective fill rate:
       //   POOH (startDepth > endDepth): coil moving up frees annular space → effective fill rate = Q + D_coil × v
-      //     Solving: v = Q × (placementDistance × casingVolPerM − pillVolume) / (D_coil × pillVolume)
+      //     Solving: v = Q × (placementDistance × casingVolPerM − movingPillVolume) / (D_coil × movingPillVolume)
       //   RIH  (startDepth < endDepth): coil moving down reduces annular space → effective fill rate = Q − D_coil × v
-      //     Solving: v = Q × (pillVolume − placementDistance × casingVolPerM) / (D_coil × pillVolume)
+      //     Solving: v = Q × (movingPillVolume − placementDistance × casingVolPerM) / (D_coil × movingPillVolume)
       //   Fallback (no coil displacement data): v = placementDistance / pumpTime
       let requiredSpeed = "";
       if (
         form.treatment2PillPlacementStartDepth !== "" &&
         form.treatment2PillPlacementEndDepth !== "" &&
-        minsToPump !== "" &&
+        movingPumpTime !== "" &&
         !Number.isNaN(placementStartDepth) &&
         !Number.isNaN(placementEndDepth)
       ) {
         const placementDistance = Math.abs(placementStartDepth - placementEndDepth);
         const isPOOH = placementStartDepth > placementEndDepth;
-        if (placementDistance > 0 && pillVolume > 0) {
+        if (placementDistance > 0 && movingPillVolumeM3 > 0) {
           if (hasCoilDisp) {
             // Coupled formula incorporating coil displacement
-            // casingVolPerM is m³/m; pillVolume is m³; pumpRate is L/min; coilDisplacementPerM is L/m
+            // casingVolPerM is m³/m; movingPillVolumeM3 is m³; pumpRate is L/min; coilDisplacementPerM is L/m
             const numerator = isPOOH
-              ? pumpRate * (placementDistance * casingVolPerM - pillVolume)
-              : pumpRate * (pillVolume - placementDistance * casingVolPerM);
-            const denominator = coilDisplacementPerM * pillVolume;
+              ? pumpRate * (placementDistance * casingVolPerM - movingPillVolumeM3)
+              : pumpRate * (movingPillVolumeM3 - placementDistance * casingVolPerM);
+            const denominator = coilDisplacementPerM * movingPillVolumeM3;
             const speed = numerator / denominator;
             if (speed > 0) requiredSpeed = speed;
           } else {
             // Fallback: simple traverse formula
-            requiredSpeed = (placementDistance * pumpRate) / (pillVolume * 1000);
+            requiredSpeed = placementDistance / movingPumpTime;
           }
         }
       }
@@ -747,6 +775,8 @@ export default function App() {
           metersToTreat: "",
           casingVolume: "",
           minsToPumpPill: minsToPump ? Number(minsToPump).toFixed(2) : "",
+          prePoohTime: prePoohTime ? Number(prePoohTime).toFixed(2) : "",
+          movingPumpTime: movingPumpTime ? Number(movingPumpTime).toFixed(2) : "",
           requiredSpeed: requiredSpeed !== "" ? Number(requiredSpeed).toFixed(2) : "",
         },
       }));
@@ -757,11 +787,13 @@ export default function App() {
           metersToTreat: "",
           casingVolume: "",
           minsToPumpPill: "",
+          prePoohTime: "",
+          movingPumpTime: "",
           requiredSpeed: "",
         },
       }));
     }
-  }, [form.treatment2CasingVolPerM, form.treatment2PumpRate, form.treatment2PillVolume, form.treatment2PillPlacementStartDepth, form.treatment2PillPlacementEndDepth, form.coilDisplacementPerM]);
+  }, [form.treatment2CasingVolPerM, form.treatment2PumpRate, form.treatment2PillVolume, form.treatment2PrePoohVolumeL, form.treatment2PillPlacementStartDepth, form.treatment2PillPlacementEndDepth, form.coilDisplacementPerM]);
 
   // Color Palette - Professional Dark Theme with Titanium Branding
   const colors = {
@@ -1044,12 +1076,19 @@ export default function App() {
     );
   }
 
-  function renderCalculatedField(label, value, unit) {
+  function renderCalculatedField(label, value, unit, helperText = "") {
     return (
       <div style={fieldStyle}>
         <label style={labelStyle}>
           {label}
-          {unit && <span style={unitStyle}>{unit}</span>}
+          <span style={{display: "flex", alignItems: "center", gap: "8px"}}>
+            {helperText && (
+              <span style={{fontSize: "11px", color: colors.secondary, fontWeight: "600"}}>
+                {helperText}
+              </span>
+            )}
+            {unit && <span style={unitStyle}>{unit}</span>}
+          </span>
         </label>
         <input
           style={calculatedFieldStyle}
@@ -1073,7 +1112,7 @@ export default function App() {
           { label: "CT Velocity", value: form.tubingVelocity, unit: "m/min" },
           { label: "Well Volume", value: form.totalWellVolume, unit: "m³" },
           { label: "Hydrostatic", value: form.hydrostaticWell, unit: "kPa" },
-          { label: "Travel Time", value: form.tubingTravelTime, unit: "min" },
+          { label: "Coil Fill Time", value: form.tubingTravelTime, unit: "min" },
           { label: "Bottoms Up", value: form.bottomsUpTime, unit: "min" },
         ].map(({ label, value, unit }) => (
           <div key={label} className={`metric-pill${value ? " has-value" : ""}`}>
@@ -1223,7 +1262,28 @@ export default function App() {
         </div>
         <p style={sectionSubtitleStyle}>Specify your well dimensions</p>
         <div style={gridStyle}>
-          {renderInput("Fluid Level", "fluidLevel", "m")}
+          <div style={fieldStyle}>
+            <label style={labelStyle}>
+              Fluid Level
+              <span style={unitStyle}>m</span>
+            </label>
+            <input
+              style={inputStyle}
+              type="number"
+              step="any"
+              name="fluidLevel"
+              value={form.fluidLevel}
+              onChange={handleChange}
+              onFocus={(e) => {
+                e.target.style.borderColor = colors.primary;
+                e.target.style.boxShadow = `0 0 0 3px rgba(255, 140, 66, 0.15)`;
+              }}
+              onBlur={(e) => {
+                e.target.style.borderColor = colors.border;
+                e.target.style.boxShadow = "none";
+              }}
+            />
+          </div>
 
           {/* Production Casing OD with mm helper */}
           <div style={fieldStyle}>
@@ -1298,51 +1358,57 @@ export default function App() {
         </div>
       </div>
 
-      {/* KEY METRICS SUMMARY */}
-      {form.tubingVolume && (
-        <div style={summaryContainerStyle}>
-          <h2 style={{...sectionTitleStyle, margin: 0, color: colors.secondary}}>Key Metrics Summary</h2>
-          <p style={sectionSubtitleStyle}>Essential values for coil tubing operations</p>
-          <div style={gridStyle}>
-            {renderCalculatedField("Annular Velocity", form.annularVelocity, "m/min")}
-            {renderCalculatedField("Coil Tubing Velocity", form.tubingVelocity, "m/min")}
-            {renderCalculatedField("Total Well Volume", form.totalWellVolume, "m³")}
-            {renderCalculatedField("Hydrostatic Pressure", form.hydrostaticWell, "kPa")}
-            {renderCalculatedField("Coil Fluid Travel Time", form.tubingTravelTime, "mins")}
-          </div>
-        </div>
-      )}
-
       {/* RESULTS 1: Analysis Results */}
       <div style={sectionStyle}>
         <div style={{display: "flex", alignItems: "center", gap: "14px", marginBottom: "20px"}}>
           <div style={stepBadgeStyle}>04</div>
           <h2 style={{...sectionTitleStyle, margin: 0}}>Analysis Results</h2>
+          <button
+            onClick={() => setIsAnalysisExpanded((prev) => !prev)}
+            style={{
+              marginLeft: "auto",
+              padding: "8px 12px",
+              borderRadius: "8px",
+              border: `1px solid ${colors.border}`,
+              background: colors.darkCardAlt,
+              color: colors.textSecondary,
+              fontSize: "12px",
+              fontWeight: "700",
+              cursor: "pointer",
+              fontFamily: "'JetBrains Mono', monospace",
+            }}
+          >
+            {isAnalysisExpanded ? "Hide" : "Show"}
+          </button>
         </div>
-        <p style={sectionSubtitleStyle}>Real-time calculations based on your inputs</p>
+        <p style={sectionSubtitleStyle}>Real-time calculations based on your inputs ({isAnalysisExpanded ? "expanded" : "collapsed"})</p>
 
-        <div style={resultContainerStyle}>
-          <h3 style={{fontSize: "14px", margin: "0 0 12px 0", color: colors.primary, fontWeight: "700"}}>Velocities</h3>
-          <div style={gridStyle}>
-            {renderCalculatedField("Annular Velocity", form.annularVelocity, "m/min")}
-            {renderCalculatedField("Coil Tubing Velocity", form.tubingVelocity, "m/min")}
-          </div>
-        </div>
+        {isAnalysisExpanded && (
+          <>
+            <div style={resultContainerStyle}>
+              <h3 style={{fontSize: "14px", margin: "0 0 12px 0", color: colors.primary, fontWeight: "700"}}>Velocities</h3>
+              <div style={gridStyle}>
+                {renderCalculatedField("Annular Velocity", form.annularVelocity, "m/min")}
+                {renderCalculatedField("Coil Tubing Velocity", form.tubingVelocity, "m/min")}
+              </div>
+            </div>
 
-        <div style={{marginTop: "16px", ...resultContainerStyle}}>
-          <h3 style={{fontSize: "14px", margin: "0 0 12px 0", color: colors.primary, fontWeight: "700"}}>Pressures</h3>
-          <div style={gridStyle}>
-            {renderCalculatedField("Hydrostatic Pressure", form.hydrostaticWell, "kPa")}
-            {renderCalculatedField("Bottom Hole Pressure", form.bottomHolePressureKpa, "kPa")}
-          </div>
-        </div>
+            <div style={{marginTop: "16px", ...resultContainerStyle}}>
+              <h3 style={{fontSize: "14px", margin: "0 0 12px 0", color: colors.primary, fontWeight: "700"}}>Pressures</h3>
+              <div style={gridStyle}>
+                {renderCalculatedField("Hydrostatic Pressure", form.hydrostaticWell, "kPa")}
+                {renderCalculatedField("Bottom Hole Pressure", form.bottomHolePressureKpa, "kPa")}
+              </div>
+            </div>
 
-        <div style={{marginTop: "16px", ...resultContainerStyle}}>
-          <h3 style={{fontSize: "14px", margin: "0 0 12px 0", color: colors.primary, fontWeight: "700"}}>Volumes & Times</h3>
-          <div style={gridStyle}>
-            {renderCalculatedField("Total Well Volume", form.totalWellVolume, "m³")}
-          </div>
-        </div>
+            <div style={{marginTop: "16px", ...resultContainerStyle}}>
+              <h3 style={{fontSize: "14px", margin: "0 0 12px 0", color: colors.primary, fontWeight: "700"}}>Volumes & Times</h3>
+              <div style={gridStyle}>
+                {renderCalculatedField("Total Well Volume", form.totalWellVolume, "m³")}
+              </div>
+            </div>
+          </>
+        )}
       </div>
 
       {/* STEP 4: Treatment Section 1 */}
@@ -1378,6 +1444,7 @@ export default function App() {
         </div>
         <p style={sectionSubtitleStyle}>Pill placement parameters and pump settings</p>
 
+        <h3 style={sectionSubtitleStyle}>Placement Inputs</h3>
         <div style={gridStyle}>
           {renderInput("Pill Placement Start Depth", "treatment2PillPlacementStartDepth", "m")}
           {renderInput("Pill Placement End Depth", "treatment2PillPlacementEndDepth", "m")}
@@ -1395,6 +1462,7 @@ export default function App() {
 
         <h3 style={sectionSubtitleStyle}>Pump Parameters</h3>
         <div style={gridStyle}>
+          {renderInput("Pill Cushion Volume", "treatment2PrePoohVolumeL", "L")}
           {renderInput("Pill Volume", "treatment2PillVolume", "m³")}
           {renderInput("Pump Rate", "treatment2PumpRate", "Lpm")}
           {renderCalculatedField("Casing Volume", form.treatment2CasingVolPerM, "m³/m")}
@@ -1402,13 +1470,23 @@ export default function App() {
 
         <div style={dividerStyle} />
 
-        <h3 style={sectionSubtitleStyle}>Calculated Treatment 2</h3>
+        <h3 style={sectionSubtitleStyle}>Timing Outputs</h3>
         <div style={gridStyle}>
-          {renderCalculatedField("Mins To Pump Pill", form.treatment2Calculated.minsToPumpPill, "mins")}
+          {renderCalculatedField("Total Mins To Pump Pill", form.treatment2Calculated.minsToPumpPill, "mins")}
+          {renderCalculatedField("Pill Cushion Pump Time", form.treatment2Calculated.prePoohTime, "mins")}
+          {renderCalculatedField("Pump Time While Moving", form.treatment2Calculated.movingPumpTime, "mins")}
+        </div>
+
+        <div style={dividerStyle} />
+
+        <h3 style={sectionSubtitleStyle}>Required Speed</h3>
+        <div style={gridStyle}>
           {renderCalculatedField(
-            Number(form.treatment2PillPlacementStartDepth) >= Number(form.treatment2PillPlacementEndDepth)
+            Number(form.treatment2PillPlacementStartDepth) > Number(form.treatment2PillPlacementEndDepth)
               ? "Required Pull Speed"
-              : "Required Run Speed",
+              : Number(form.treatment2PillPlacementStartDepth) < Number(form.treatment2PillPlacementEndDepth)
+                ? "Required Run Speed"
+                : "Required Speed",
             form.treatment2Calculated.requiredSpeed,
             "m/min"
           )}
