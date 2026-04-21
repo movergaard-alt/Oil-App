@@ -69,6 +69,7 @@ select option {
 }
 
 .metric-pill {
+  position: relative;
   display: flex;
   flex-direction: column;
   align-items: center;
@@ -121,6 +122,110 @@ select option {
 
 .metric-pill.has-value .metric-pill-unit {
   color: #6b7a97;
+}
+
+.metric-pill-header {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+}
+
+.metric-pill-remove {
+  background: none;
+  border: none;
+  color: #6b7a97;
+  font-size: 11px;
+  line-height: 1;
+  cursor: pointer;
+  padding: 0 1px;
+  opacity: 0.8;
+  transition: opacity 0.15s ease, color 0.15s ease;
+}
+
+.metric-pill-remove:hover {
+  opacity: 1;
+  color: #ff8c42;
+}
+
+.sticky-bar-restore {
+  flex-shrink: 0;
+  background: none;
+  border: 1px solid rgba(255, 140, 66, 0.35);
+  border-radius: 6px;
+  color: #ff8c42;
+  font-size: 11px;
+  font-weight: 700;
+  cursor: pointer;
+  padding: 4px 10px;
+  white-space: nowrap;
+  transition: background 0.15s ease;
+}
+
+.sticky-bar-restore:hover {
+  background: rgba(255, 140, 66, 0.1);
+}
+
+.job-btn {
+  background: none;
+  border: 1px solid #1a2540;
+  border-radius: 6px;
+  color: #6b7a97;
+  font-size: 12px;
+  font-weight: 700;
+  cursor: pointer;
+  padding: 6px 14px;
+  transition: border-color 0.15s ease, color 0.15s ease;
+}
+
+.job-btn:hover {
+  border-color: #6b7a97;
+  color: #e8eaed;
+}
+
+.job-btn-primary {
+  border-color: rgba(255, 140, 66, 0.4);
+  color: #ff8c42;
+}
+
+.job-btn-primary:hover {
+  border-color: #ff8c42;
+  background: rgba(255, 140, 66, 0.08);
+}
+
+.job-load-select {
+  background: #0e1520;
+  border: 1px solid #1a2540;
+  border-radius: 6px;
+  color: #6b7a97;
+  font-size: 12px;
+  font-weight: 600;
+  padding: 6px 10px;
+  cursor: pointer;
+}
+
+.job-load-select:focus {
+  outline: none;
+  border-color: rgba(255, 140, 66, 0.4);
+}
+
+@media print {
+  .sticky-bar,
+  .no-print,
+  .job-btn,
+  .job-load-select {
+    display: none !important;
+  }
+
+  body {
+    background: #fff !important;
+    color: #000 !important;
+  }
+
+  input, select {
+    border: 1px solid #ccc !important;
+    background: #fff !important;
+    color: #000 !important;
+  }
 }
 
 .mo-smoke {

@@ -61,68 +61,94 @@ const gradeYieldStrength = {
   "ATP-140": 140,
 };
 
+const INITIAL_FORM = {
+  wellName: "", operator: "", jobDate: "",
+  tubingSize: "", tubingSize2: "", wall: "", grade: "", pipeId: "",
+  totalLength: "", coilDepth: "",
+  fluidLevel: "", productionCasingOd: "", productionCasingId: "",
+  productionCasingIdManualOverride: false,
+  linerTop: "", linerId: "", td: "", tvd: "",
+  pumpingRate: "", wellboreFluidWeight: "",
+  yieldStrength80Percent: "", annularVelocity: "", tubingVelocity: "",
+  hydrostaticWell: "", coilDisplacementPerM: "", coilDisplacementPerM2: "",
+  coilTotalDisplacement: "", buoyedCoilWeight: "", tubingVolume: "",
+  tubingCapacity: "", totalWellVolume: "", tubingTravelTime: "", bottomsUpTime: "",
+  treatment1TopDepth: "", treatment1BottomDepth: "", treatment1PumpRate: "",
+  treatment1PillCushionVolume: "", treatment1CasingVolPerM: "",
+  treatment1Calculated: { metersToTreat: "", casingVolume: "", minsToPumpPill: "", pullSpeed: "" },
+  treatment2PumpRate: "", treatment2PillVolume: "", treatment2PillCushionVolume: "",
+  treatment2PillPlacementStartDepth: "", treatment2PillPlacementEndDepth: "",
+  treatment2CasingVolPerM: "",
+  treatment2Calculated: {
+    metersToTreat: "", casingVolume: "", pillToCoilTipTime: "",
+    minsToPumpPill: "", prePoohTime: "", movingPumpTime: "", requiredSpeed: "",
+  },
+};
+
 export default function App() {
-  const [form, setForm] = useState({
-    // Tubing
-    tubingSize: "",
-    tubingSize2: "",
-    wall: "",
-    grade: "",
-    pipeId: "",
-    totalLength: "",
-    coilDepth: "",
-    // Well/Geometry
-    fluidLevel: "",
-    productionCasingOd: "",
-    productionCasingId: "",
-    productionCasingIdManualOverride: false,
-    linerTop: "",
-    linerId: "",
-    td: "",
-    tvd: "",
-    // Fluid/Operations
-    pumpingRate: "",
-    wellboreFluidWeight: "",
-    // Calculated outputs
-    yieldStrength80Percent: "",
-    annularVelocity: "",
-    tubingVelocity: "",
-    hydrostaticWell: "",
-    coilDisplacementPerM: "",
-    coilDisplacementPerM2: "",
-    tubingVolume: "",
-    totalWellVolume: "",
-    tubingTravelTime: "",
-    bottomsUpTime: "",
-    // Treatment Section 1
-    treatment1TopDepth: "",
-    treatment1BottomDepth: "",
-    treatment1PumpRate: "",
-    treatment1PillCushionVolume: "",
-    treatment1CasingVolPerM: "",
-    treatment1Calculated: {
-      metersToTreat: "",
-      casingVolume: "",
-      minsToPumpPill: "",
-      pullSpeed: "",
-    },
-    // Treatment Section 2
-    treatment2PumpRate: "",
-    treatment2PillVolume: "",
-    treatment2PillCushionVolume: "",
-    treatment2PillPlacementStartDepth: "",
-    treatment2PillPlacementEndDepth: "",
-    treatment2CasingVolPerM: "",
-    treatment2Calculated: {
-      metersToTreat: "",
-      casingVolume: "",
-      pillToCoilTipTime: "",
-      minsToPumpPill: "",
-      prePoohTime: "",
-      movingPumpTime: "",
-      requiredSpeed: "",
-    },
+  const [hiddenPills, setHiddenPills] = useState(() => {
+    try {
+      const stored = localStorage.getItem("hiddenPills");
+      return stored ? new Set(JSON.parse(stored)) : new Set();
+    } catch {
+      return new Set();
+    }
   });
+  useEffect(() => {
+    localStorage.setItem("hiddenPills", JSON.stringify([...hiddenPills]));
+  }, [hiddenPills]);
+
+  const [collapsedSections, setCollapsedSections] = useState(() => {
+    try {
+      const stored = localStorage.getItem("collapsedSections");
+      return stored ? new Set(JSON.parse(stored)) : new Set();
+    } catch {
+      return new Set();
+    }
+  });
+  useEffect(() => {
+    localStorage.setItem("collapsedSections", JSON.stringify([...collapsedSections]));
+  }, [collapsedSections]);
+  const toggleSection = (id) => {
+    setCollapsedSections((prev) => {
+      const next = new Set(prev);
+      next.has(id) ? next.delete(id) : next.add(id);
+      return next;
+    });
+  };
+
+  const [form, setForm] = useState(INITIAL_FORM);
+  const [copiedField, setCopiedField] = useState(null);
+  const [savedJobs, setSavedJobs] = useState(() => {
+    try { return JSON.parse(localStorage.getItem("savedJobs") || "[]"); }
+    catch { return []; }
+  });
+  useEffect(() => {
+    localStorage.setItem("savedJobs", JSON.stringify(savedJobs));
+  }, [savedJobs]);
+
+  function handleReset() {
+    if (window.confirm("Clear all inputs and start a new job?")) setForm(INITIAL_FORM);
+  }
+
+  function handleSaveJob() {
+    const name = window.prompt("Save job as:", form.wellName || "Untitled Job");
+    if (!name) return;
+    setSavedJobs((prev) => [
+      ...prev.filter((j) => j.name !== name),
+      { name, savedAt: new Date().toISOString(), form },
+    ]);
+  }
+
+  function handleLoadJob(name) {
+    const job = savedJobs.find((j) => j.name === name);
+    if (job) setForm({ ...INITIAL_FORM, ...job.form });
+  }
+
+  function handleDeleteJob(name) {
+    setSavedJobs((prev) => prev.filter((j) => j.name !== name));
+  }
+
   function handleChange(e) {
     const { name, value } = e.target;
     setForm((prev) => ({
@@ -402,6 +428,49 @@ export default function App() {
       }));
     }
   }, [form.tvd, form.fluidLevel, form.wellboreFluidWeight]);
+
+  // Total coil displacement at depth
+  useEffect(() => {
+    const dispPerM = Number(form.coilDisplacementPerM);
+    const depth = Number(form.coilDepth);
+    if (
+      form.coilDisplacementPerM !== "" &&
+      form.coilDepth !== "" &&
+      !Number.isNaN(dispPerM) &&
+      !Number.isNaN(depth) &&
+      dispPerM > 0 &&
+      depth > 0
+    ) {
+      setForm((prev) => ({
+        ...prev,
+        coilTotalDisplacement: ((dispPerM * depth) / 1000).toFixed(2),
+      }));
+    } else {
+      setForm((prev) => ({ ...prev, coilTotalDisplacement: "" }));
+    }
+  }, [form.coilDisplacementPerM, form.coilDepth]);
+
+  // Buoyed coil weight at depth
+  useEffect(() => {
+    const od = Number(form.tubingSize);
+    const id = Number(form.pipeId);
+    const depth = Number(form.coilDepth);
+    const fluidDensity = Number(form.wellboreFluidWeight);
+    if (od > 0 && id > 0 && depth > 0 && fluidDensity > 0 &&
+        form.tubingSize !== "" && form.pipeId !== "" &&
+        form.coilDepth !== "" && form.wellboreFluidWeight !== "") {
+      const odM = od * 0.0254;
+      const idM = id * 0.0254;
+      const steelArea = (Math.PI / 4) * (odM * odM - idM * idM);
+      const massPerM = steelArea * steelDensity;
+      const weightInAirN = massPerM * depth * 9.81;
+      const buoyancyFactor = 1 - fluidDensity / steelDensity;
+      const buoyedDaN = (weightInAirN * buoyancyFactor) / 10;
+      setForm((prev) => ({ ...prev, buoyedCoilWeight: Math.round(buoyedDaN).toLocaleString() }));
+    } else {
+      setForm((prev) => ({ ...prev, buoyedCoilWeight: "" }));
+    }
+  }, [form.tubingSize, form.pipeId, form.coilDepth, form.wellboreFluidWeight]);
 
   // Tubing Volume calculation
   useEffect(() => {
@@ -1056,6 +1125,14 @@ export default function App() {
   }
 
   function renderCalculatedField(label, value, unit, helperText = "", inputType = "number") {
+    const copied = copiedField === label;
+    function handleCopy() {
+      if (!value) return;
+      navigator.clipboard.writeText(value).then(() => {
+        setCopiedField(label);
+        setTimeout(() => setCopiedField(null), 1500);
+      });
+    }
     return (
       <div style={fieldStyle}>
         <label style={labelStyle}>
@@ -1069,14 +1146,23 @@ export default function App() {
             {unit && <span style={unitStyle}>{unit}</span>}
           </span>
         </label>
-        <input
-          style={calculatedFieldStyle}
-          type={inputType}
-          step="any"
-          value={value}
-          readOnly
-          placeholder="—"
-        />
+        <div style={{position: "relative"}}>
+          <input
+            style={{...calculatedFieldStyle, cursor: value ? "copy" : "default", paddingRight: copied ? "36px" : undefined}}
+            type={inputType}
+            step="any"
+            value={value}
+            readOnly
+            placeholder="—"
+            onClick={handleCopy}
+            title={value ? "Click to copy" : undefined}
+          />
+          {copied && (
+            <span style={{position: "absolute", right: "10px", top: "50%", transform: "translateY(-50%)", fontSize: "11px", color: colors.secondary, fontWeight: "700", pointerEvents: "none"}}>
+              ✓ Copied
+            </span>
+          )}
+        </div>
       </div>
     );
   }
@@ -1185,15 +1271,30 @@ export default function App() {
           { label: "Casing Volume", value: form.treatment2CasingVolPerM, unit: "m³/m" },
           { label: "Hydrostatic", value: form.hydrostaticWell, unit: "kPa" },
           { label: "Coil Capacity", value: form.tubingVolume, unit: "m³" },
+          { label: "CT Displacement", value: form.coilTotalDisplacement, unit: "m³" },
           { label: "CT Velocity", value: form.tubingVelocity, unit: "m/min" },
           { label: "Coil Fill Time", value: form.tubingTravelTime, unit: "min" },
-        ].map(({ label, value, unit }) => (
+        ].filter(({ label }) => !hiddenPills.has(label)).map(({ label, value, unit }) => (
           <div key={label} className={`metric-pill${value ? " has-value" : ""}`}>
-            <span className="metric-pill-label">{label}</span>
+            <div className="metric-pill-header">
+              <span className="metric-pill-label">{label}</span>
+              <button
+                className="metric-pill-remove"
+                onClick={() => setHiddenPills((prev) => new Set([...prev, label]))}
+                title={`Remove ${label}`}
+              >✕</button>
+            </div>
             <span className="metric-pill-value">{value || "—"}</span>
             <span className="metric-pill-unit">{unit}</span>
           </div>
         ))}
+        {hiddenPills.size > 0 && (
+          <button
+            className="sticky-bar-restore"
+            onClick={() => setHiddenPills(new Set())}
+            title="Restore all removed pills"
+          >↺ Restore</button>
+        )}
       </div>
       <div style={headerStyle}>
         <div style={titleWrapStyle}>
@@ -1202,12 +1303,68 @@ export default function App() {
         <p style={subtitleStyle}>Coil Calc for Dummies</p>
       </div>
 
+      {/* Job Header */}
+      <div style={{...sectionStyle, marginBottom: "16px"}}>
+        <div style={{display: "flex", gap: "12px", flexWrap: "wrap", marginBottom: "16px"}}>
+          {[
+            {label: "Well Name", name: "wellName", placeholder: "e.g. Pembina 10-23"},
+            {label: "Operator", name: "operator", placeholder: "e.g. Cenovus"},
+            {label: "Job Date", name: "jobDate", placeholder: "", type: "date"},
+          ].map(({label, name, placeholder, type}) => (
+            <div key={name} style={{flex: "1", minWidth: "160px"}}>
+              <label style={{...labelStyle, marginBottom: "6px", display: "block"}}>{label}</label>
+              <input
+                style={inputStyle}
+                type={type || "text"}
+                name={name}
+                value={form[name]}
+                placeholder={placeholder}
+                onChange={handleChange}
+                onFocus={(e) => { e.target.style.borderColor = colors.primary; e.target.style.boxShadow = `0 0 0 3px rgba(255,140,66,0.15)`; }}
+                onBlur={(e) => { e.target.style.borderColor = colors.border; e.target.style.boxShadow = "none"; }}
+              />
+            </div>
+          ))}
+        </div>
+        <div style={{display: "flex", gap: "10px", flexWrap: "wrap", alignItems: "center"}}>
+          <button className="job-btn" onClick={handleReset}>↺ New Job</button>
+          <button className="job-btn job-btn-primary" onClick={handleSaveJob}>Save Job</button>
+          <button className="job-btn no-print" onClick={() => window.print()}>Print / PDF</button>
+          {savedJobs.length > 0 && (
+            <div style={{display: "flex", alignItems: "center", gap: "8px", flexWrap: "wrap"}}>
+              <select
+                className="job-load-select"
+                defaultValue=""
+                onChange={(e) => { if (e.target.value) handleLoadJob(e.target.value); e.target.value = ""; }}
+              >
+                <option value="">Load saved job…</option>
+                {savedJobs.map((j) => (
+                  <option key={j.name} value={j.name}>{j.name}</option>
+                ))}
+              </select>
+              {savedJobs.map((j) => (
+                <span key={j.name} style={{fontSize: "11px", color: colors.textSecondary, display: "flex", alignItems: "center", gap: "4px"}}>
+                  {j.name}
+                  <button
+                    style={{background: "none", border: "none", color: colors.textSecondary, cursor: "pointer", fontSize: "10px", padding: "0 2px"}}
+                    onClick={() => handleDeleteJob(j.name)}
+                    title={`Delete ${j.name}`}
+                  >✕</button>
+                </span>
+              ))}
+            </div>
+          )}
+        </div>
+      </div>
+
       {/* STEP 1: Coil Tubing Properties */}
       <div style={sectionStyle}>
-        <div style={{display: "flex", alignItems: "center", gap: "14px", marginBottom: "20px"}}>
+        <div style={{display: "flex", alignItems: "center", gap: "14px", marginBottom: collapsedSections.has("01") ? "0" : "20px", cursor: "pointer"}} onClick={() => toggleSection("01")}>
           <div style={stepBadgeStyle}>01</div>
           <h2 style={{...sectionTitleStyle, margin: 0}}>Coil Tubing Properties</h2>
+          <span style={{marginLeft: "auto", color: colors.secondary, fontSize: "13px"}}>{collapsedSections.has("01") ? "▶" : "▼"}</span>
         </div>
+        {!collapsedSections.has("01") && <>
         <p style={sectionSubtitleStyle}>Define your tubing characteristics</p>
         <div style={gridStyle}>
           <div style={fieldStyle}>
@@ -1309,6 +1466,10 @@ export default function App() {
           {renderInput("Total Length of Coil String", "totalLength", "m")}
           {renderInput("Coil Depth", "coilDepth", "m")}
         </div>
+        {form.coilDepth !== "" && form.td !== "" &&
+          Number(form.coilDepth) > Number(form.td) && (
+          <div style={warningStyle}>Coil Depth exceeds TD ({form.td} m). Check your inputs.</div>
+        )}
 
         <div style={dividerStyle} />
 
@@ -1318,15 +1479,19 @@ export default function App() {
           {renderCalculatedField("Coil #2 Displacement", form.coilDisplacementPerM2, "L/m")}
           {renderCalculatedField("Coil Tubing Volume", form.tubingVolume, "m³")}
           {renderCalculatedField("80% Yield Strength", form.yieldStrength80Percent, "daN", "", "text")}
+          {renderCalculatedField("Buoyed Coil Weight", form.buoyedCoilWeight, "daN", "Weight of coil string in wellbore fluid at depth", "text")}
         </div>
+        </>}
       </div>
 
       {/* STEP 2: Well Geometry */}
       <div style={sectionStyle}>
-        <div style={{display: "flex", alignItems: "center", gap: "14px", marginBottom: "20px"}}>
+        <div style={{display: "flex", alignItems: "center", gap: "14px", marginBottom: collapsedSections.has("02") ? "0" : "20px", cursor: "pointer"}} onClick={() => toggleSection("02")}>
           <div style={stepBadgeStyle}>02</div>
           <h2 style={{...sectionTitleStyle, margin: 0}}>Well Geometry</h2>
+          <span style={{marginLeft: "auto", color: colors.secondary, fontSize: "13px"}}>{collapsedSections.has("02") ? "▶" : "▼"}</span>
         </div>
+        {!collapsedSections.has("02") && <>
         <p style={sectionSubtitleStyle}>Specify your well dimensions</p>
         <div style={gridStyle}>
           <div style={fieldStyle}>
@@ -1407,27 +1572,33 @@ export default function App() {
           {renderInput("TD", "td", "m")}
           {renderInput("TVD", "tvd", "m")}
         </div>
+        </>}
       </div>
 
       {/* STEP 3: Fluid & Operations */}
       <div style={sectionStyle}>
-        <div style={{display: "flex", alignItems: "center", gap: "14px", marginBottom: "20px"}}>
+        <div style={{display: "flex", alignItems: "center", gap: "14px", marginBottom: collapsedSections.has("03") ? "0" : "20px", cursor: "pointer"}} onClick={() => toggleSection("03")}>
           <div style={stepBadgeStyle}>03</div>
           <h2 style={{...sectionTitleStyle, margin: 0}}>Fluid & Operations</h2>
+          <span style={{marginLeft: "auto", color: colors.secondary, fontSize: "13px"}}>{collapsedSections.has("03") ? "▶" : "▼"}</span>
         </div>
+        {!collapsedSections.has("03") && <>
         <p style={sectionSubtitleStyle}>Define pumping and treatment fluids</p>
         <div style={gridStyle}>
           {renderInput("Pumping Rate", "pumpingRate", "Lpm")}
           {renderInput("Wellbore Fluid Weight", "wellboreFluidWeight", "kg/m³")}
         </div>
+        </>}
       </div>
 
       {/* STEP 4: Treatment 1 */}
       <div style={sectionStyle}>
-        <div style={{display: "flex", alignItems: "center", gap: "14px", marginBottom: "20px"}}>
+        <div style={{display: "flex", alignItems: "center", gap: "14px", marginBottom: collapsedSections.has("04") ? "0" : "20px", cursor: "pointer"}} onClick={() => toggleSection("04")}>
           <div style={stepBadgeStyle}>04</div>
           <h2 style={{...sectionTitleStyle, margin: 0}}>Treatment 1 - Displacement</h2>
+          <span style={{marginLeft: "auto", color: colors.secondary, fontSize: "13px"}}>{collapsedSections.has("04") ? "▶" : "▼"}</span>
         </div>
+        {!collapsedSections.has("04") && <>
         <p style={sectionSubtitleStyle}>Continuous displacement treatment</p>
         <div style={gridStyle}>
           {renderInput("Bottom Depth", "treatment1BottomDepth", "m")}
@@ -1444,9 +1615,7 @@ export default function App() {
         {treatment1NoMovingVolumeWarning && (
           <div style={warningStyle}>No moving volume remains after the cushion volume. No pull speed is required.</div>
         )}
-
         <div style={dividerStyle} />
-
         <h3 style={sectionSubtitleStyle}>Calculated Treatment 1</h3>
         <div style={gridStyle}>
           {renderCalculatedField("Meters To Treat", form.treatment1Calculated.metersToTreat, "m")}
@@ -1454,16 +1623,18 @@ export default function App() {
           {renderCalculatedField("Pump Time", form.treatment1Calculated.minsToPumpPill, "min")}
           {renderCalculatedField("Pull Speed", form.treatment1Calculated.pullSpeed, "m/min")}
         </div>
+        </>}
       </div>
 
       {/* STEP 5: Treatment 2 */}
       <div style={sectionStyle}>
-        <div style={{display: "flex", alignItems: "center", gap: "14px", marginBottom: "20px"}}>
+        <div style={{display: "flex", alignItems: "center", gap: "14px", marginBottom: collapsedSections.has("05") ? "0" : "20px", cursor: "pointer"}} onClick={() => toggleSection("05")}>
           <div style={stepBadgeStyle}>05</div>
           <h2 style={{...sectionTitleStyle, margin: 0}}>Treatment 2 - Pill Placement</h2>
+          <span style={{marginLeft: "auto", color: colors.secondary, fontSize: "13px"}}>{collapsedSections.has("05") ? "▶" : "▼"}</span>
         </div>
+        {!collapsedSections.has("05") && <>
         <p style={sectionSubtitleStyle}>Pill placement while moving the coil</p>
-
         <h3 style={sectionSubtitleStyle}>Placement Inputs</h3>
         <div style={gridStyle}>
           {renderInput("Pill Placement Start Depth", "treatment2PillPlacementStartDepth", "m")}
@@ -1480,9 +1651,7 @@ export default function App() {
         {treatment2EqualDepthWarning && (
           <div style={warningStyle}>Placement Start Depth and End Depth must differ to calculate movement speed.</div>
         )}
-
         <div style={dividerStyle} />
-
         <h3 style={sectionSubtitleStyle}>Pump Parameters</h3>
         <div style={gridStyle}>
           {renderInput("Pill Volume", "treatment2PillVolume", "m³")}
@@ -1495,17 +1664,13 @@ export default function App() {
         {treatment2NoMovingVolumeWarning && (
           <div style={warningStyle}>No moving pill volume remains after the cushion volume. No movement speed is required.</div>
         )}
-
         <div style={dividerStyle} />
-
         <h3 style={sectionSubtitleStyle}>Timing Outputs</h3>
         <div style={gridStyle}>
-          {renderCalculatedField("Pill to Coil Tip Time", form.treatment2Calculated.pillToCoilTipTime, "min", "From pill entry into coil to first arrival at coil tip")}
-          {renderCalculatedField("Pill Pump Time", form.treatment2Calculated.minsToPumpPill, "min", "From first pill at coil tip until full pill exits coil tip")}
+          {renderCalculatedField("Pill to Coil Tip Time", form.treatment2Calculated.pillToCoilTipTime, "min", "Time for pill to travel from surface to the coil tip")}
+          {renderCalculatedField("Pill Pump Time", form.treatment2Calculated.minsToPumpPill, "min", "Time for the full pill to exit through the coil tip")}
         </div>
-
         <div style={dividerStyle} />
-
         <h3 style={sectionSubtitleStyle}>Required Speed</h3>
         <div style={{display: "flex", alignItems: "stretch"}}>
           {renderStandoutCalculatedField(
@@ -1523,6 +1688,7 @@ export default function App() {
             The entered placement, pump, and pill volumes do not produce a valid {treatment2DirectionHint || "movement"} speed. Check the placement interval, pill volume, and cushion volume.
           </div>
         )}
+        </>}
       </div>
 
       <div style={{height: "40px"}} />
