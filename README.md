@@ -1,16 +1,49 @@
-# React + Vite
+# Oil App
 
-This template provides a minimal setup to get React working in Vite with HMR and some ESLint rules.
+Oil App is a browser-based coil tubing calculator built with React and Vite. It is designed to help with common field planning tasks such as tubing volume, well volume, bottoms-up timing, hydrostatic pressure, treatment displacement, and pill placement speed calculations.
 
-Currently, two official plugins are available:
+## Features
 
-- [@vitejs/plugin-react](https://github.com/vitejs/vite-plugin-react/blob/main/packages/plugin-react) uses [Oxc](https://oxc.rs)
-- [@vitejs/plugin-react-swc](https://github.com/vitejs/vite-plugin-react/blob/main/packages/plugin-react-swc) uses [SWC](https://swc.rs/)
+- Coil tubing property calculations
+- Well geometry and well volume calculations
+- Annular and tubing velocity calculations
+- Bottoms-up timing
+- Treatment 1 displacement planning with optional cushion volume
+- Treatment 2 pill placement timing and trip speed calculations
 
-## React Compiler
+## Development
 
-The React Compiler is not enabled on this template because of its impact on dev & build performances. To add it, see [this documentation](https://react.dev/learn/react-compiler/installation).
+Install dependencies:
 
-## Expanding the ESLint configuration
+```bash
+npm install
+```
 
-If you are developing a production application, we recommend using TypeScript with type-aware lint rules enabled. Check out the [TS template](https://github.com/vitejs/vite/tree/main/packages/create-vite/template-react-ts) for information on how to integrate TypeScript and [`typescript-eslint`](https://typescript-eslint.io) in your project.
+Start the local development server:
+
+```bash
+npm run dev
+```
+
+Create a production build:
+
+```bash
+npm run build
+```
+
+Run lint checks:
+
+```bash
+npm run lint
+```
+
+## Tech Stack
+
+- React
+- Vite
+- ESLint
+
+## Notes
+
+- This project is a frontend-only calculator.
+- Always verify engineering outputs against field requirements and operational procedures before use.
